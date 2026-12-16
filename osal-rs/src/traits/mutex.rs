@@ -55,7 +55,7 @@
 //! } // Lock released here
 //! ```
 
-use crate::utils::{OsalRsBool, Result};
+use crate::utils::{Error, OsalRsBool, Result};
 
 /// Low-level raw mutex operations.
 ///
@@ -447,13 +447,25 @@ where M: RawMutex + 'static {
         Self(mutex, true)
     }
 
-    /// Locks `mutex` via [`RawMutex::lock_from_isr`] instead of
+    /// Tries to lock `mutex` via [`RawMutex::lock_from_isr`] instead of
     /// [`RawMutex::lock`], and returns a guard that unlocks the same way on
     /// drop. Use this instead of [`RawMutexGuard::acquire`] when the calling
     /// context is (or might be) an interrupt handler.
-    pub fn acquire_from_isr(mutex: &'static M) -> Self {
-        mutex.lock_from_isr();
-        Self(mutex, false)
+    ///
+    /// An ISR cannot wait, so this never blocks: if the mutex is already
+    /// held it returns [`Error::MutexLockFailed`] and no guard, so nothing
+    /// is unlocked that was not locked.
+    ///
+    /// On FreeRTOS the [`RawMutex`] is a (recursive) mutex, and mutexes are
+    /// not meant for interrupt handlers: giving one back from an ISR while a
+    /// task holds it trips a `configASSERT`, and there is no priority
+    /// inheritance. Prefer data the ISR can reach without a lock (atomics,
+    /// `*_from_isr` queues and event groups) where possible.
+    pub fn acquire_from_isr(mutex: &'static M) -> Result<Self> {
+        match mutex.lock_from_isr() {
+            OsalRsBool::True => Ok(Self(mutex, false)),
+            OsalRsBool::False => Err(Error::MutexLockFailed),
+        }
     }
 }
 

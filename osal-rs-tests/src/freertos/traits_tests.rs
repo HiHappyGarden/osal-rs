@@ -69,7 +69,7 @@ pub fn test_raw_mutex_guard_acquire_from_isr() -> Result<()> {
     let mutex = leaked_raw_mutex();
 
     {
-        let _guard = RawMutexGuard::acquire_from_isr(mutex);
+        let _guard = RawMutexGuard::acquire_from_isr(mutex)?;
         log_debug!(TAG, "inside RawMutexGuard::acquire_from_isr critical section");
     }
 
@@ -79,6 +79,26 @@ pub fn test_raw_mutex_guard_acquire_from_isr() -> Result<()> {
     assert_eq!(mutex.unlock_from_isr(), OsalRsBool::True);
 
     log_info!(TAG, "test_raw_mutex_guard_acquire_from_isr PASSED");
+    Ok(())
+}
+
+pub fn test_raw_mutex_guard_acquire_from_isr_held() -> Result<()> {
+    log_info!(TAG, "Starting test_raw_mutex_guard_acquire_from_isr_held");
+
+    let mutex = leaked_raw_mutex();
+
+    {
+        // Held by this task: the ISR take must fail without blocking, and
+        // the failed attempt must not give the mutex back (that would trip
+        // the configASSERT on a mutex a task holds)
+        let _held = RawMutexGuard::acquire(mutex);
+        assert!(RawMutexGuard::acquire_from_isr(mutex).is_err());
+    }
+
+    // Released by its holder: acquirable again
+    assert!(RawMutexGuard::acquire_from_isr(mutex).is_ok());
+
+    log_info!(TAG, "test_raw_mutex_guard_acquire_from_isr_held PASSED");
     Ok(())
 }
 
@@ -317,6 +337,7 @@ pub fn run_all_tests() -> Result<()> {
     log_info!(TAG, "========== Running Traits Tests ==========");
     test_raw_mutex_guard_acquire()?;
     test_raw_mutex_guard_acquire_from_isr()?;
+    test_raw_mutex_guard_acquire_from_isr_held()?;
     test_raw_mutex_guard_nested()?;
     test_mutex_guard_update()?;
     test_mutex_guard_update_non_copy()?;

@@ -11,6 +11,14 @@ together.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `RawMutexGuard::acquire_from_isr` returns `Result<Self>`:
+  `Err(Error::MutexLockFailed)` when the mutex is already held. It used to
+  ignore the result of `lock_from_isr` and return a guard anyway, whose drop
+  then gave back a mutex it never took (on FreeRTOS a `configASSERT` when a
+  task holds it, otherwise the holder's lock released under it).
+
 ## [1.5.0] - 2026-11-13
 
 ### Added

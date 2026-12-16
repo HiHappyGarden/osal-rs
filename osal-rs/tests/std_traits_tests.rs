@@ -71,7 +71,7 @@ fn test_raw_mutex_guard_acquire_from_isr() -> Result<()> {
     let mutex = leaked_raw_mutex();
 
     {
-        let _guard = RawMutexGuard::acquire_from_isr(mutex);
+        let _guard = RawMutexGuard::acquire_from_isr(mutex)?;
         log_debug!(TAG, "inside RawMutexGuard::acquire_from_isr critical section");
     }
 
@@ -81,6 +81,36 @@ fn test_raw_mutex_guard_acquire_from_isr() -> Result<()> {
     assert_eq!(mutex.unlock_from_isr(), OsalRsBool::True);
 
     log_info!(TAG, "test_raw_mutex_guard_acquire_from_isr PASSED");
+    Ok(())
+}
+
+#[test]
+fn test_raw_mutex_guard_acquire_from_isr_held() -> Result<()> {
+    log_info!(TAG, "Starting test_raw_mutex_guard_acquire_from_isr_held");
+
+    let mutex = leaked_raw_mutex();
+
+    // Held by another thread: the mutex is recursive, so the same thread
+    // would get it again
+    let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+    let holder = std::thread::spawn(move || {
+        let _guard = RawMutexGuard::acquire(mutex);
+        locked_tx.send(()).unwrap();
+        release_rx.recv().unwrap();
+    });
+    locked_rx.recv().unwrap();
+
+    // Held: no guard, and nothing gets unlocked on its behalf
+    assert!(RawMutexGuard::acquire_from_isr(mutex).is_err());
+
+    release_tx.send(()).unwrap();
+    holder.join().unwrap();
+
+    // Released by its holder: acquirable again
+    assert!(RawMutexGuard::acquire_from_isr(mutex).is_ok());
+
+    log_info!(TAG, "test_raw_mutex_guard_acquire_from_isr_held PASSED");
     Ok(())
 }
 

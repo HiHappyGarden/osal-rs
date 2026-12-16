@@ -48,7 +48,7 @@ pub fn test_raw_mutex_guard_acquire() -> Result<()> {
     let mutex = leaked_raw_mutex();
 
     {
-        let _guard = RawMutexGuard::acquire(mutex);
+        let _guard = RawMutexGuard::acquire(mutex)?;
         // Held by this thread; the backing mutex is recursive, so the same
         // thread still sees it as lockable - assert on the unlock side below.
         log_debug!(TAG, "inside RawMutexGuard::acquire critical section");
@@ -91,7 +91,7 @@ pub fn test_raw_mutex_guard_acquire_from_isr_held() -> Result<()> {
         // Held by this task: the ISR take must fail without blocking, and
         // the failed attempt must not give the mutex back (that would trip
         // the configASSERT on a mutex a task holds)
-        let _held = RawMutexGuard::acquire(mutex);
+        let _held = RawMutexGuard::acquire(mutex)?;
         assert!(RawMutexGuard::acquire_from_isr(mutex).is_err());
     }
 
@@ -112,9 +112,9 @@ pub fn test_raw_mutex_guard_nested() -> Result<()> {
     let mutex = leaked_raw_mutex();
 
     {
-        let _outer = RawMutexGuard::acquire(mutex);
+        let _outer = RawMutexGuard::acquire(mutex)?;
         {
-            let _inner = RawMutexGuard::acquire(mutex);
+            let _inner = RawMutexGuard::acquire(mutex)?;
             log_debug!(TAG, "nested RawMutexGuard depth 2");
         }
         log_debug!(TAG, "nested RawMutexGuard depth 1");

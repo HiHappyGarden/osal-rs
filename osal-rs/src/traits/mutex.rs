@@ -423,28 +423,36 @@ where T: ?Sized {
 /// ```
 /// use osal_rs::access_static_option;
 /// use osal_rs::os::*;
+/// use osal_rs::utils::Result;
 ///
 /// static mut MUTEX: Option<RawMutex> = None;
 ///
-/// fn critical_section() {
-///     let _lock = RawMutexGuard::acquire(access_static_option!(MUTEX));
+/// fn critical_section() -> Result<()> {
+///     let _lock = RawMutexGuard::acquire(access_static_option!(MUTEX))?;
 ///     // protected code here, lock released when `_lock` drops
+///     Ok(())
 /// }
 ///
 /// // Initialization phase: create the mutex before anyone locks it.
 /// unsafe { MUTEX = Some(RawMutex::new().unwrap()) };
 ///
-/// critical_section();
-/// critical_section(); // the previous lock was released on drop
+/// critical_section().unwrap();
+/// critical_section().unwrap(); // the previous lock was released on drop
 /// ```
 pub struct RawMutexGuard<M: RawMutex + 'static>(&'static M, bool);
 
 impl<M> RawMutexGuard<M>
 where M: RawMutex + 'static {
-    /// Locks `mutex` and returns a guard that unlocks it on drop.
-    pub fn acquire(mutex: &'static M) -> Self {
-        mutex.lock();
-        Self(mutex, true)
+    /// Locks `mutex` via [`RawMutex::lock`] (waiting as long as needed) and
+    /// returns a guard that unlocks it on drop.
+    ///
+    /// Returns [`Error::MutexLockFailed`] and no guard if the lock fails, so
+    /// nothing is unlocked that was not locked.
+    pub fn acquire(mutex: &'static M) -> Result<Self> {
+        match mutex.lock() {
+            OsalRsBool::True => Ok(Self(mutex, true)),
+            OsalRsBool::False => Err(Error::MutexLockFailed),
+        }
     }
 
     /// Tries to lock `mutex` via [`RawMutex::lock_from_isr`] instead of

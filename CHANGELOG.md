@@ -18,6 +18,11 @@ together.
   ignore the result of `lock_from_isr` and return a guard anyway, whose drop
   then gave back a mutex it never took (on FreeRTOS a `configASSERT` when a
   task holds it, otherwise the holder's lock released under it).
+- **Breaking:** `RawMutexGuard::acquire` returns `Result<Self>` too:
+  `Err(Error::MutexLockFailed)` when `lock` fails, instead of returning a
+  guard that would unlock on drop a mutex it never took. Callers add `?` (or
+  handle the error); `let _lock = RawMutexGuard::acquire(m);` still compiles
+  but holds the `Result`, so the error would go unnoticed.
 
 ## [1.5.0] - 2026-11-13
 

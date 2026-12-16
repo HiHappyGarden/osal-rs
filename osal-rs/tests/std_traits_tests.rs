@@ -49,7 +49,7 @@ fn test_raw_mutex_guard_acquire() -> Result<()> {
     let mutex = leaked_raw_mutex();
 
     {
-        let _guard = RawMutexGuard::acquire(mutex);
+        let _guard = RawMutexGuard::acquire(mutex)?;
         // Held by this thread; the recursive pthread mutex lets the same
         // thread observe it as lockable, so assert on the unlock side below.
         log_debug!(TAG, "inside RawMutexGuard::acquire critical section");
@@ -95,7 +95,7 @@ fn test_raw_mutex_guard_acquire_from_isr_held() -> Result<()> {
     let (locked_tx, locked_rx) = std::sync::mpsc::channel();
     let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
     let holder = std::thread::spawn(move || {
-        let _guard = RawMutexGuard::acquire(mutex);
+        let _guard = RawMutexGuard::acquire(mutex).unwrap();
         locked_tx.send(()).unwrap();
         release_rx.recv().unwrap();
     });
@@ -123,9 +123,9 @@ fn test_raw_mutex_guard_nested() -> Result<()> {
     let mutex = leaked_raw_mutex();
 
     {
-        let _outer = RawMutexGuard::acquire(mutex);
+        let _outer = RawMutexGuard::acquire(mutex)?;
         {
-            let _inner = RawMutexGuard::acquire(mutex);
+            let _inner = RawMutexGuard::acquire(mutex)?;
             log_debug!(TAG, "nested RawMutexGuard depth 2");
         }
         log_debug!(TAG, "nested RawMutexGuard depth 1");
